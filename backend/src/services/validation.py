@@ -1,5 +1,6 @@
 import math
 
+from src.domain.rain import RainCalibrationError, convert_rain_to_mm
 from src.domain.spec import FIELDS, REQUIRED_GROUPS, SETTINGS
 from src.services.errors import BusinessError
 
@@ -40,7 +41,14 @@ def checked_rows(rows):
         if row.group not in REQUIRED_GROUPS:
             raise BusinessError(f'{row.key} 的分组未定义')
         seen.add(row.key)
-        cleaned.append({'key': row.key, 'group': row.group, 'values': checked_values(row.key, row.values)})
+        values = checked_values(row.key, row.values)
+        # 口径切换在写入版本前完成校验：失败的批次整体拒绝，不产生新版本，
+        # 此前已保存的旧版本读数不受影响。
+        try:
+            convert_rain_to_mm(values['rain_mm'], values['rain_unit'])
+        except RainCalibrationError as exc:
+            raise BusinessError(f'{row.key} 的雨量口径切换失败：{exc}') from exc
+        cleaned.append({'key': row.key, 'group': row.group, 'values': values})
     return sorted(cleaned, key=lambda row: row['key'])
 
 

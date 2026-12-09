@@ -3,6 +3,7 @@ from collections import Counter
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from src.domain.rain import canonicalize_rows
 from src.models.datasets import Dataset
 from src.services.audit import record
 from src.services.errors import BusinessError
@@ -12,7 +13,10 @@ from src.utils.content import digest
 
 def save(db, body, actor):
     rows = checked_rows(body.rows)
-    fingerprint = digest(rows)
+    # 版本身份按物理口径（统一毫米）的规范内容计算：同一场雨以 mm 或 cm
+    # 两种口径登记会得到同一指纹，从而复用同一数据版本，复核席不再看到
+    # 两份相同版本。保存的 rows 仍为提交时的原始读数快照，可追溯。
+    fingerprint = digest(canonicalize_rows(rows))
     lookup = select(Dataset).where(Dataset.digest == fingerprint)
     existing = db.scalar(lookup)
     if existing:

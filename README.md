@@ -30,7 +30,7 @@ docker compose exec -T backend python -m scripts.seed_demo
 ## API 工作流
 
 1. `POST /api/auth/login` 传入 `{"email":"analyst@demo.local","password":"Analyst-2026!"}`，从返回的 `token` 取 Bearer 令牌。
-2. `GET /api/project` 获取字段、分组、可选参数与动作。用 `GET /api/datasets` 取演示版本，或向其 POST `{"name":"本班记录","rows":[...]}` 导入。每行含 `key`、`group` 和 `values`，同一版本内记录键唯一。同一批规范化内容复用已有版本。输入版本按规范化 JSON 原文保存，避免跨引擎重新编码浮点值。
+2. `GET /api/project` 获取字段、分组、可选参数与动作。用 `GET /api/datasets` 取演示版本，或向其 POST `{"name":"本班记录","rows":[...]}` 导入。每行含 `key`、`group` 和 `values`，同一版本内记录键唯一。同一批规范化内容复用已有版本。输入版本按规范化 JSON 原文保存，避免跨引擎重新编码浮点值。雨量按 `rain_unit` 统一换算为毫米（`cm × 10`，精确十进制换算）后再计算指纹与建模：同一物理雨量无论登记为 `mm` 还是 `cm` 都复用同一版本并得到相同结果；版本行保留原始读数与原口径，结果 CSV 另含 `rain_mm`（统一毫米）、`rain_raw`（简报原值）、`rain_unit`（原口径）三列。口径无法识别或换算失败时整批拒绝、不产生新版本，旧版本仍可计算。
 3. `POST /api/runs` 发送 `{"dataset_id":1,"settings":{}}`，轮询 `GET /api/runs/{id}`。结果包括 `metrics` 与含 `key`、`action` 的 `items`。直接结果下载为 `GET /api/runs/{id}/results.csv`。
 4. 以主管账号登录，`PUT /api/runs/{id}/review` 发送 `{"decision":"approved","note":"已核对留出样本与现场口径"}`。可用 `returned` 打回复核，重跑后再审。
 5. `PUT /api/runs/{id}/release` 发送 `{"recipient":"下一班执行组","actions":[]}`。空动作列表表示交接全部，也可以填入结果中的动作代码。在 `GET /api/runs/{id}/release.csv` 下载交接清单，`GET /api/audit` 查询审计。
